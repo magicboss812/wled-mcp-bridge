@@ -36,8 +36,8 @@ palette hides the colour.
 
 ## Setup
 
-You need [Node.js](https://nodejs.org/) 22 or later, and the address of your controller. If the WLED web interface
-opens at `http://192.0.2.10`, the address is `192.0.2.10`.
+You need [Node.js](https://nodejs.org/) 22 or later, [Git](https://git-scm.com/downloads), and the address of your
+controller. If the WLED web interface opens at `http://192.0.2.10`, the address is `192.0.2.10`.
 
 ### Claude Code
 
