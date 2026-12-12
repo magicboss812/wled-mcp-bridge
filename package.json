@@ -1,0 +1,54 @@
+{
+  "name": "wled-mcp-bridge",
+  "version": "0.1.0",
+  "description": "MCP server that lets AI agents control WLED lights on your network",
+  "private": true,
+  "type": "module",
+  "license": "EUPL-1.2",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "wled",
+    "esp32",
+    "led",
+    "smart-home",
+    "ai-agents"
+  ],
+  "homepage": "https://github.com/magicboss812/wled-mcp-bridge#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/magicboss812/wled-mcp-bridge.git"
+  },
+  "bugs": {
+    "url": "https://github.com/magicboss812/wled-mcp-bridge/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "wled-mcp-bridge": "dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "clean": "node -e \"for (const d of ['dist','build']) fs.rmSync(d, { recursive: true, force: true })\"",
+    "build": "tsc -p tsconfig.json",
+    "build:tests": "node -e \"fs.rmSync('build', { recursive: true, force: true })\" && tsc -p tsconfig.tests.json",
+    "typecheck": "tsc -p tsconfig.tests.json --noEmit",
+    "test": "npm run build:tests && node --test \"build/tests/**/*.spec.js\"",
+    "test:live": "npm run build:tests && node --test \"build/tests/live/*.live.js\"",
+    "start": "node dist/index.js",
+    "prepare": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.0.2"
+  }
+}

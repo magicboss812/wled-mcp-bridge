@@ -1,0 +1,12 @@
+node_modules/
+dist/
+build/
+*.tgz
+.env
+
+# Local notes and assistant settings
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.local.md
+.claude/
+.vscode/
