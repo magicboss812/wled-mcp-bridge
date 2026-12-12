@@ -4,7 +4,7 @@ import { createLogger } from '../src/log.js';
 import { createServer } from '../src/server.js';
 import { Catalog } from '../src/wled/catalog.js';
 import { WledClient } from '../src/wled/client.js';
-import { FakeWled } from './fake-wled.js';
+import { FakeWled, NORMAL_TIMEOUT_MS } from './fake-wled.js';
 
 // Results are checked field by field in the tests, so a loose type keeps them readable.
 export type Result = Record<string, any>;
@@ -15,12 +15,12 @@ export class Harness {
   readonly client = new Client({ name: 'tests', version: '1.0.0' });
   readonly wled: WledClient;
 
-  private constructor(readonly fake: FakeWled) {
-    this.wled = new WledClient({ host: fake.host, timeoutMs: 500, log: createLogger('error', () => {}) });
+  private constructor(readonly fake: FakeWled, timeoutMs: number) {
+    this.wled = new WledClient({ host: fake.host, timeoutMs, log: createLogger('error', () => {}) });
   }
 
-  static async start(options: { allowPresetWrites?: boolean } = {}): Promise<Harness> {
-    const harness = new Harness(await FakeWled.start());
+  static async start(options: { allowPresetWrites?: boolean; timeoutMs?: number } = {}): Promise<Harness> {
+    const harness = new Harness(await FakeWled.start(), options.timeoutMs ?? NORMAL_TIMEOUT_MS);
     const server = createServer({
       client: harness.wled,
       catalog: new Catalog(),

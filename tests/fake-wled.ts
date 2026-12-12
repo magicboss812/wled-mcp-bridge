@@ -8,6 +8,12 @@ type Json = Record<string, unknown>;
 
 export type Fault = 'hang' | 'drop' | '400' | '501' | 'redirect' | 'invalid-json' | 'oversized' | 'wrong-shape';
 
+/** Time limit for normal tests, the same as the default of the bridge. Machines under load can be slow to answer. */
+export const NORMAL_TIMEOUT_MS = 5000;
+
+/** Only for tests in which the controller never answers, so that they finish quickly. */
+export const SHORT_TIMEOUT_MS = 300;
+
 export interface LoggedRequest {
   method: string;
   path: string;

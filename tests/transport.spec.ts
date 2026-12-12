@@ -13,7 +13,7 @@ import { createServer, VERSION } from '../src/server.js';
 import { startHttp, type HttpServerHandle } from '../src/transport/http.js';
 import { Catalog } from '../src/wled/catalog.js';
 import { WledClient } from '../src/wled/client.js';
-import { FakeWled } from './fake-wled.js';
+import { FakeWled, NORMAL_TIMEOUT_MS } from './fake-wled.js';
 import { listenOnUsablePort } from './ports.js';
 
 const ENTRY = fileURLToPath(new URL('../src/index.js', import.meta.url));
@@ -121,7 +121,7 @@ describe('HTTP', () => {
 
   async function start(token?: string): Promise<void> {
     const log = createLogger('error', () => {});
-    const client = new WledClient({ host: fake.host, timeoutMs: 500, log });
+    const client = new WledClient({ host: fake.host, timeoutMs: NORMAL_TIMEOUT_MS, log });
     const catalog = new Catalog();
     port = await freePort();
     http = await startHttp(

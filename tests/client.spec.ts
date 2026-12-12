@@ -5,7 +5,7 @@ import { createLogger } from '../src/log.js';
 import { WledClient } from '../src/wled/client.js';
 import { WledError, type WledErrorCode } from '../src/wled/errors.js';
 import { toPresetId } from '../src/wled/schema.js';
-import { FakeWled } from './fake-wled.js';
+import { FakeWled, NORMAL_TIMEOUT_MS, SHORT_TIMEOUT_MS } from './fake-wled.js';
 
 const silent = createLogger('error', () => {});
 
@@ -24,7 +24,7 @@ describe('WledClient', () => {
 
   beforeEach(async () => {
     fake = await FakeWled.start();
-    client = new WledClient({ host: fake.host, timeoutMs: 300, log: silent });
+    client = new WledClient({ host: fake.host, timeoutMs: NORMAL_TIMEOUT_MS, log: silent });
   });
   afterEach(() => fake.close());
 
@@ -68,16 +68,17 @@ describe('WledClient', () => {
   describe('failures', () => {
     const read = () => client.exclusive((device) => device.getState());
     const write = () => client.exclusive((device) => device.applyState({ bri: 40 }));
+    const impatient = () => new WledClient({ host: fake.host, timeoutMs: SHORT_TIMEOUT_MS, log: silent });
 
     test('reports a silent controller as timeout, without a second attempt', async () => {
       fake.fail('hang', 5);
-      await assert.rejects(read(), failsWith('timeout', fake.host));
+      await assert.rejects(impatient().exclusive((device) => device.getState()), failsWith('timeout', fake.host));
       assert.equal(fake.requests.length, 1);
     });
 
     test('says after a write timeout that the change may have been applied', async () => {
       fake.fail('hang');
-      await assert.rejects(write(), /may have been applied/);
+      await assert.rejects(impatient().exclusive((device) => device.applyState({ bri: 40 })), /may have been applied/);
       assert.equal(fake.requests.length, 1);
     });
 
@@ -135,7 +136,7 @@ describe('WledClient', () => {
     });
 
     test('refuses work when too many tasks wait', async () => {
-      const small = new WledClient({ host: fake.host, timeoutMs: 300, log: silent, maxQueue: 2 });
+      const small = new WledClient({ host: fake.host, timeoutMs: NORMAL_TIMEOUT_MS, log: silent, maxQueue: 2 });
       const read = () => small.exclusive((device) => device.getState());
       const accepted = [read(), read()];
       await assert.rejects(read(), failsWith('busy', fake.host));
@@ -154,7 +155,7 @@ describe('WledClient', () => {
   test('logs method, path, status and duration at debug level only', async () => {
     const lines: string[] = [];
     const run = (level: 'debug' | 'info') =>
-      new WledClient({ host: fake.host, timeoutMs: 300, log: createLogger(level, (line) => lines.push(line)) })
+      new WledClient({ host: fake.host, timeoutMs: NORMAL_TIMEOUT_MS, log: createLogger(level, (line) => lines.push(line)) })
         .exclusive((device) => device.applyState({ bri: 40 }));
     await run('info');
     assert.deepEqual(lines, []);
