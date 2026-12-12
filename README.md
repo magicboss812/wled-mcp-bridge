@@ -42,13 +42,13 @@ opens at `http://192.0.2.10`, the address is `192.0.2.10`.
 ### Claude Code
 
 ```bash
-claude mcp add --env WLED_HOST=192.0.2.10 --transport stdio wled -- npx -y github:magicboss812/wled-mcp-bridge
+claude mcp add --env WLED_HOST=192.0.2.10 --transport stdio wled -- npx -y --allow-git=root github:magicboss812/wled-mcp-bridge
 ```
 
 ### Codex
 
 ```bash
-codex mcp add wled --env WLED_HOST=192.0.2.10 -- npx -y github:magicboss812/wled-mcp-bridge
+codex mcp add wled --env WLED_HOST=192.0.2.10 -- npx -y --allow-git=root github:magicboss812/wled-mcp-bridge
 ```
 
 ### Claude Desktop, LM Studio and others
@@ -60,7 +60,7 @@ Most other agents read this JSON:
   "mcpServers": {
     "wled": {
       "command": "npx",
-      "args": ["-y", "github:magicboss812/wled-mcp-bridge"],
+      "args": ["-y", "--allow-git=root", "github:magicboss812/wled-mcp-bridge"],
       "env": { "WLED_HOST": "192.0.2.10" }
     }
   }
