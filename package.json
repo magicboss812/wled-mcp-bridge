@@ -1,6 +1,6 @@
 {
   "name": "wled-mcp-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server that lets AI agents control WLED lights on your network",
   "private": true,
   "type": "module",

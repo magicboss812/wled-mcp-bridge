@@ -10,7 +10,8 @@ export interface Deps {
   readonly client: WledClient;
   readonly catalog: Catalog;
   readonly log: Logger;
-  readonly allowPresetWrites: boolean;
+  /** Allows replacing and deleting presets and palettes that are stored on the controller. */
+  readonly allowReplace: boolean;
 }
 
 export type RegisterTool = (server: McpServer, deps: Deps) => void;
@@ -21,6 +22,8 @@ interface ToolDefinition<In extends z.ZodObject, Out extends z.ZodObject> {
   readonly description: string;
   /** `destroy` means that stored data can be lost. */
   readonly effect: 'read' | 'change' | 'destroy';
+  /** False if a second call with the same arguments changes something again. Default: true. */
+  readonly idempotent?: boolean;
   /** Use z.strictObject, so that a misspelled parameter is an error instead of being ignored. */
   readonly input: In;
   readonly output: Out;
@@ -44,7 +47,7 @@ export function defineTool<In extends z.ZodObject, Out extends z.ZodObject>(
         annotations: {
           readOnlyHint: tool.effect === 'read',
           destructiveHint: tool.effect === 'destroy',
-          idempotentHint: true,
+          idempotentHint: tool.idempotent ?? true,
           openWorldHint: false,
         },
       },

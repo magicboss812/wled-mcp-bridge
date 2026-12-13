@@ -19,13 +19,13 @@ export class Harness {
     this.wled = new WledClient({ host: fake.host, timeoutMs, log: createLogger('error', () => {}) });
   }
 
-  static async start(options: { allowPresetWrites?: boolean; timeoutMs?: number } = {}): Promise<Harness> {
+  static async start(options: { allowReplace?: boolean; timeoutMs?: number } = {}): Promise<Harness> {
     const harness = new Harness(await FakeWled.start(), options.timeoutMs ?? NORMAL_TIMEOUT_MS);
     const server = createServer({
       client: harness.wled,
       catalog: new Catalog(),
       log: createLogger('debug', (line) => harness.logs.push(line)),
-      allowPresetWrites: options.allowPresetWrites ?? false,
+      allowReplace: options.allowReplace ?? false,
     });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(serverSide), harness.client.connect(clientSide)]);

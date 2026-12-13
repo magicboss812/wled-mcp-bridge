@@ -25,6 +25,8 @@ or LM Studio. The controller keeps its normal WLED firmware.
 - "Dim the lights to a third over ten seconds."
 - "Turn everything off in half an hour."
 - "Switch to my reading preset."
+- "Make a palette from dark blue to turquoise and use it on the desk."
+- "Save this look as movie night."
 
 The desk and the shelf are [segments](https://kno.wled.ge/features/segments/), which you name in the WLED web
 interface. Effects, palettes and presets also go by name. When a name fits several entries, the agent gets the list
@@ -137,11 +139,12 @@ controller.
 | `wled_set_segment` | Colours, effect, palette, sliders, brightness and power of one or all segments |
 | `wled_apply_preset` | Activates a preset or playlist by name or number |
 | `wled_set_nightlight` | Timer of 1 to 255 minutes that dims the lights or turns them off |
-| `wled_save_preset` | Stores the current look as a preset |
-| `wled_delete_preset` | Deletes a preset |
+| `wled_save_preset` | Stores the current look as a new preset |
+| `wled_save_palette` | Adds a palette of 2 to 16 colours, which WLED shows as "Custom 0", "Custom 1" and so on |
+| `wled_delete_preset` | Deletes a preset. Needs `WLED_MCP_ALLOW_PRESET_WRITES=true` |
 
-The last two can overwrite or delete stored presets. They are missing from the list until you set
-`WLED_MCP_ALLOW_PRESET_WRITES=true`.
+Both save tools only add something new. With `WLED_MCP_ALLOW_PRESET_WRITES=true`, they can also replace presets and
+custom palettes, and the agent can delete presets. Custom palettes are deleted in the palette editor of WLED.
 
 There are no tools for Wi-Fi, LED outputs, pins, segment layout, firmware or restarts.
 
@@ -156,7 +159,7 @@ There are no tools for Wi-Fi, LED outputs, pins, segment layout, firmware or res
 | `WLED_MCP_PORT` | `8787` | Port of the HTTP server |
 | `WLED_MCP_TOKEN` | none | At least 32 characters. Required on a network address |
 | `WLED_MCP_ALLOWED_HOSTS` | this computer | Addresses that agents use to reach the bridge, separated by commas, without port |
-| `WLED_MCP_ALLOW_PRESET_WRITES` | `false` | `true` adds the tools that save and delete presets |
+| `WLED_MCP_ALLOW_PRESET_WRITES` | `false` | `true` allows replacing presets and custom palettes, and deleting presets |
 | `WLED_MCP_LOG_LEVEL` | `info` | `debug`, `info`, `warn` or `error`. Logs go to stderr |
 
 One bridge controls one controller. For two controllers, add the server twice under different names.
@@ -168,6 +171,7 @@ One bridge controls one controller. For two controllers, add the server twice un
 | `Cannot connect to the controller` | It has no power, or the router gave it a new address |
 | `No answer from the controller within 5 s` | It is busy, or its Wi-Fi signal is weak |
 | `The answer does not look like WLED` | `WLED_HOST` belongs to another device |
+| `WLED is locked with a settings PIN` | Saving a palette needs the settings to be unlocked in the WLED web interface |
 | `Invalid Host`, HTTP status 403 | The address that the agent uses is missing in `WLED_MCP_ALLOWED_HOSTS` |
 | HTTP status 401 | The token is missing or wrong |
 | The agent cannot start `npx` on Windows | Use `cmd` as the command, with `/c` and `npx` as the first arguments |
@@ -175,8 +179,9 @@ One bridge controls one controller. For two controllers, add the server twice un
 ## Tested with
 
 The author used the bridge with one controller, an ESP32 with WLED 16.0.1 and 121 RGB LEDs. Brightness, colours,
-effects, presets and the nightlight work there. Saving and deleting presets, LEDs with a white channel, 2D matrices and
-the shared bridge on a second computer have only run in the automated tests, against a simulated controller.
+effects, applying presets, the nightlight and adding a palette work there. Saving and deleting presets, replacing
+palettes, LEDs with a white channel, 2D matrices and the shared bridge on a second computer have only run in the automated
+tests, against a simulated controller.
 
 ## Development
 

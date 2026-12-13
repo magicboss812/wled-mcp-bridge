@@ -95,7 +95,7 @@ describe('stdio', () => {
     await client.connect(new StdioClientTransport({
       command: process.execPath, args: [ENTRY], env: env({ WLED_HOST: fake.host }), stderr: 'ignore',
     }));
-    assert.equal((await client.listTools()).tools.length, 9);
+    assert.equal((await client.listTools()).tools.length, 11);
     assert.equal((await client.callTool({ name: 'wled_get_status', arguments: {} })).isError, true);
     await client.close();
   });
@@ -126,7 +126,7 @@ describe('HTTP', () => {
     port = await freePort();
     http = await startHttp(
       { bind: '127.0.0.1', port, token, allowedHosts: ['localhost', '127.0.0.1', '[::1]'] },
-      () => createServer({ client, catalog, log, allowPresetWrites: false }),
+      () => createServer({ client, catalog, log, allowReplace: false }),
       log,
     );
   }

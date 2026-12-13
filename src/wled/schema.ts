@@ -71,9 +71,12 @@ export const InfoSchema = z.looseObject({
   fxcount: z.number().int().optional(),
   palcount: z.number().int().optional(),
   cpalcount: z.number().int().optional(),
+  cpalmax: z.number().int().optional(),
   umpalcount: z.number().int().optional(),
   umpalnames: z.array(z.string()).optional(),
   um: z.array(z.number()).optional(),
+  // Used and total storage in KB.
+  fs: z.looseObject({ u: z.number(), t: z.number() }).optional(),
   leds: z.looseObject({
     count: z.number().int(),
     lc: z.number().int().optional(),

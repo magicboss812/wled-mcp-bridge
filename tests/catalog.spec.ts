@@ -117,8 +117,8 @@ describe('buildPalettes', () => {
   test('adds custom and usermod palettes counting down from their base', () => {
     const palettes = buildPalettes(fixture.palettes, { ...info, cpalcount: 2, umpalcount: 1, umpalnames: ['Audio Ratio'] });
     assert.deepEqual(palettes.slice(72), [
-      { id: 200, name: 'Custom 1' },
-      { id: 199, name: 'Custom 2' },
+      { id: 200, name: 'Custom 0' },
+      { id: 199, name: 'Custom 1' },
       { id: 255, name: 'Audio Ratio' },
     ]);
   });

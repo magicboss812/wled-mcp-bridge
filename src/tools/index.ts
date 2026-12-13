@@ -7,6 +7,7 @@ import { registerGetStatus } from './get-status.js';
 import { registerListEffects } from './list-effects.js';
 import { registerListPalettes } from './list-palettes.js';
 import { registerListPresets } from './list-presets.js';
+import { registerSavePalette } from './save-palette.js';
 import { registerSavePreset } from './save-preset.js';
 import { registerSetLight } from './set-light.js';
 import { registerSetNightlight } from './set-nightlight.js';
@@ -22,8 +23,10 @@ export const tools: readonly RegisterTool[] = [
   registerSetSegment,
   registerApplyPreset,
   registerSetNightlight,
+  registerSavePreset,
+  registerSavePalette,
 ];
 
-/** Only registered with WLED_MCP_ALLOW_PRESET_WRITES=true, because they change the flash memory permanently. */
-export const presetWriteTools: readonly RegisterTool[] = [registerSavePreset, registerDeletePreset];
+/** Only registered with WLED_MCP_ALLOW_PRESET_WRITES=true, because there is no undo. */
+export const destructiveTools: readonly RegisterTool[] = [registerDeletePreset];
 // AI: end

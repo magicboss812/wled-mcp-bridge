@@ -81,7 +81,7 @@ export interface Config {
   readonly port: number;
   readonly token: string | undefined;
   readonly allowedHosts: string[];
-  readonly allowPresetWrites: boolean;
+  readonly allowReplace: boolean;
   readonly logLevel: 'debug' | 'info' | 'warn' | 'error';
 }
 
@@ -105,7 +105,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     port: env.WLED_MCP_PORT,
     token: env.WLED_MCP_TOKEN,
     allowedHosts: [...new Set([...LOOPBACK_NAMES, ...env.WLED_MCP_ALLOWED_HOSTS])],
-    allowPresetWrites: env.WLED_MCP_ALLOW_PRESET_WRITES,
+    allowReplace: env.WLED_MCP_ALLOW_PRESET_WRITES,
     logLevel: env.WLED_MCP_LOG_LEVEL,
   };
 }

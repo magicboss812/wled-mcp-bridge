@@ -11,7 +11,7 @@ import { WledClient } from './wled/client.js';
 async function main(config: Config): Promise<void> {
   const log = createLogger(config.logLevel);
   const client = new WledClient({ host: config.host, timeoutMs: config.timeoutMs, log });
-  const deps = { client, catalog: new Catalog(), log, allowPresetWrites: config.allowPresetWrites };
+  const deps = { client, catalog: new Catalog(), log, allowReplace: config.allowReplace };
   const factory = () => createServer(deps);
 
   // The controller is not contacted here. Lights are often without power, and clients expect a fast start.

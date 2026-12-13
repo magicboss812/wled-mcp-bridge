@@ -15,7 +15,7 @@ describe('loadConfig', () => {
       port: 8787,
       token: undefined,
       allowedHosts: ['localhost', '127.0.0.1', '[::1]'],
-      allowPresetWrites: false,
+      allowReplace: false,
       logLevel: 'info',
     });
   });
@@ -38,8 +38,8 @@ describe('loadConfig', () => {
 
   test('parses booleans strictly', () => {
     const env = { WLED_HOST: 'wled' };
-    assert.equal(loadConfig({ ...env, WLED_MCP_ALLOW_PRESET_WRITES: 'true' }).allowPresetWrites, true);
-    assert.equal(loadConfig({ ...env, WLED_MCP_ALLOW_PRESET_WRITES: 'false' }).allowPresetWrites, false);
+    assert.equal(loadConfig({ ...env, WLED_MCP_ALLOW_PRESET_WRITES: 'true' }).allowReplace, true);
+    assert.equal(loadConfig({ ...env, WLED_MCP_ALLOW_PRESET_WRITES: 'false' }).allowReplace, false);
     assert.throws(() => loadConfig({ ...env, WLED_MCP_ALLOW_PRESET_WRITES: 'yes' }), ConfigError);
   });
 

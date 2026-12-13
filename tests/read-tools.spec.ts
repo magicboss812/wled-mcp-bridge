@@ -8,16 +8,16 @@ describe('reading tools', () => {
   beforeEach(async () => { h = await Harness.start(); });
   afterEach(() => h.stop());
 
-  test('the tool list is complete, annotated and hides preset writes', async () => {
+  test('the tool list is complete, annotated and hides what can destroy stored data', async () => {
     const { tools } = await h.client.listTools();
     assert.deepEqual(tools.map((tool) => tool.name).sort(), [
       'wled_apply_preset', 'wled_describe_effect', 'wled_get_status', 'wled_list_effects', 'wled_list_palettes',
-      'wled_list_presets', 'wled_set_light', 'wled_set_nightlight', 'wled_set_segment',
+      'wled_list_presets', 'wled_save_palette', 'wled_save_preset', 'wled_set_light', 'wled_set_nightlight', 'wled_set_segment',
     ]);
     for (const tool of tools) {
       const reads = /_(get|list|describe)_/.test(tool.name);
       assert.deepEqual(tool.annotations, {
-        readOnlyHint: reads, destructiveHint: false, idempotentHint: true, openWorldHint: false,
+        readOnlyHint: reads, destructiveHint: false, idempotentHint: !/_save_/.test(tool.name), openWorldHint: false,
       }, tool.name);
       assert.ok(tool.outputSchema, tool.name);
       assert.equal(tool.inputSchema['additionalProperties'], false, tool.name);

@@ -224,48 +224,161 @@ describe('changing tools', () => {
     });
   });
 
-  test('preset writes do not exist unless they are enabled', async () => {
+  describe('wled_save_preset', () => {
+    test('uses the lowest free ID and includes brightness and bounds', async () => {
+      const result = await h.call('wled_save_preset', { name: 'Evening' });
+      assert.deepEqual(result, { id: 4, name: 'Evening', replaced: false, warnings: [] });
+      assert.deepEqual(h.fake.writes, [{ psave: 4, n: 'Evening', ib: true, sb: true }]);
+      assert.equal(h.fake.data.presets['4']?.['bri'], 255);
+    });
+
+    test('never replaces a preset, and does not offer it', async () => {
+      assert.match(await h.callError('wled_save_preset', { name: 'New', id: 2 }), /already used by "Reading"/);
+      assert.match(await h.callError('wled_save_preset', { name: 'New', id: 2, overwrite: true }), /overwrite/);
+      assert.deepEqual(h.fake.writes, []);
+      assert.equal(h.fake.data.presets['2']?.['n'], 'Reading');
+    });
+
+    test('measures names in bytes', async () => {
+      assert.match(await h.callError('wled_save_preset', { name: 'ä'.repeat(17) }), /32 bytes/);
+      await h.callError('wled_save_preset', { name: '  ' });
+      assert.deepEqual(h.fake.writes, []);
+    });
+
+    test('reports when the preset does not appear', async () => {
+      h.fake.presetDelayMs = 60_000;
+      assert.match((await h.call('wled_save_preset', { name: 'Evening' }))['warnings'].join(), /not visible/);
+      assert.equal(h.fake.writes.length, 1);
+    });
+  });
+
+  describe('wled_save_palette', () => {
+    const sunset = ['#FF0000', 'orange', '#200040'];
+
+    test('stores evenly spread colours in the first free slot', async () => {
+      const result = await h.call('wled_save_palette', { colors: sunset });
+      assert.deepEqual(result, { id: 200, name: 'Custom 0', replaced: false, warnings: [] });
+      assert.deepEqual(h.fake.uploads, ['/palette0.json']);
+      assert.equal(h.fake.paletteFiles.get(0), '{"palette":[0,"FF0000",128,"FF8000",255,"200040"]}');
+      assert.deepEqual(h.fake.writes, []);
+    });
+
+    test('the new palette can be used at once by its name', async () => {
+      await h.call('wled_list_palettes');
+      await h.call('wled_save_palette', { colors: sunset });
+      const { id, name } = await h.call('wled_save_palette', { colors: ['blue', 'white'] });
+      assert.deepEqual([id, name], [199, 'Custom 1']);
+      const result = await h.call('wled_list_palettes', { search: 'custom' });
+      assert.deepEqual(result['palettes'], [{ id: 200, name: 'Custom 0' }, { id: 199, name: 'Custom 1' }]);
+    });
+
+    test('takes positions in percent', async () => {
+      await h.call('wled_save_palette', { colors: sunset, positions: [0, 20, 100] });
+      assert.equal(h.fake.paletteFiles.get(0), '{"palette":[0,"FF0000",51,"FF8000",255,"200040"]}');
+    });
+
+    for (const [args, message] of [
+      [{ colors: ['red'] }, /colors/],
+      [{ colors: Array(17).fill('red') }, /colors/],
+      [{ colors: ['red', 'reddish'] }, /#RRGGBB/],
+      [{ colors: ['red', '#FF000080'] }, /#RRGGBB/],
+      [{ colors: sunset, positions: [0, 100] }, /as many positions as colours/],
+      [{ colors: sunset, positions: [0, 100, 50] }, /ascend/],
+      [{ colors: sunset, positions: [0, 50, 50] }, /ascend/],
+      [{ colors: sunset, positions: [10, 50, 100] }, /start at 0 and end at 100/],
+      [{ colors: sunset, replace: 'Custom 0' }, /replace/],
+      [{ colors: sunset, file: '/cfg.json' }, /file/],
+    ] as const) {
+      test(`rejects ${JSON.stringify(args).slice(0, 70)} and uploads nothing`, async () => {
+        assert.match(await h.callError('wled_save_palette', args), message);
+        assert.deepEqual(h.fake.uploads, []);
+      });
+    }
+
+    test('explains a settings PIN', async () => {
+      h.fake.locked = true;
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /PIN/);
+      assert.equal(h.fake.paletteFiles.size, 0);
+    });
+
+    test('notices a file that was not stored completely', async () => {
+      h.fake.truncateUploads = true;
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /not stored correctly/);
+    });
+
+    test('does not write when the storage or the list is full', async () => {
+      h.fake.data.info['fs'] = { u: 975, t: 983 };
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /storage/);
+      h.fake.data.info['fs'] = { u: 36, t: 983 };
+      Object.assign(h.fake.data.info, { cpalcount: 10, cpalmax: 10 });
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /All 10 custom palettes/);
+      assert.deepEqual(h.fake.uploads, []);
+    });
+
+    test('does not write over a file that WLED could not read', async () => {
+      h.fake.paletteFiles.set(0, 'broken');
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /palette editor/);
+      assert.equal(h.fake.paletteFiles.get(0), 'broken');
+    });
+
+    test('needs a firmware that reports its custom palettes', async () => {
+      delete h.fake.data.info['umpalcount'];
+      assert.match(await h.callError('wled_save_palette', { colors: sunset }), /WLED version/);
+      assert.deepEqual(h.fake.uploads, []);
+    });
+
+    test('passes on that many palettes can make the controller unstable', async () => {
+      for (let slot = 0; slot < 10; slot++) h.fake.paletteFiles.set(slot, '{"palette":[0,"FF0000",255,"0000FF"]}');
+      h.fake.loadPalettes();
+      assert.match((await h.call('wled_save_palette', { colors: sunset }))['warnings'].join(), /11 custom palettes/);
+    });
+
+    test('does not upload twice after a timeout', async () => {
+      // The requests before the upload have to succeed, so this limit is not as short as in other tests.
+      const impatient = await Harness.start({ timeoutMs: 1000 });
+      impatient.fake.fail('hang', 1, '/upload');
+      assert.match(await impatient.callError('wled_save_palette', { colors: sunset }), /may have been applied/);
+      assert.equal(impatient.fake.requests.filter(({ path }) => path === '/upload').length, 1);
+      await impatient.stop();
+    });
+  });
+
+  test('deleting presets is not possible unless it is enabled', async () => {
     await assert.rejects(h.client.callTool({ name: 'wled_delete_preset', arguments: { id: 2, name: 'Reading' } }));
     assert.deepEqual(h.fake.writes, []);
   });
 });
 
-describe('preset writes', () => {
+describe('with replacing and deleting enabled', () => {
   let h: Harness;
-  beforeEach(async () => { h = await Harness.start({ allowPresetWrites: true }); });
+  beforeEach(async () => { h = await Harness.start({ allowReplace: true }); });
   afterEach(() => h.stop());
 
-  test('are marked as destructive', async () => {
+  test('the tools that can destroy data are marked', async () => {
     const { tools } = await h.client.listTools();
-    assert.equal(tools.length, 11);
-    for (const name of ['wled_save_preset', 'wled_delete_preset']) {
-      assert.equal(tools.find((tool) => tool.name === name)?.annotations?.destructiveHint, true);
+    assert.equal(tools.length, 12);
+    for (const name of ['wled_save_preset', 'wled_save_palette', 'wled_delete_preset']) {
+      assert.equal(tools.find((tool) => tool.name === name)?.annotations?.destructiveHint, true, name);
     }
   });
 
-  test('save uses the lowest free ID and includes brightness and bounds', async () => {
-    const result = await h.call('wled_save_preset', { name: 'Evening' });
-    assert.deepEqual(result, { id: 4, name: 'Evening', overwritten: false, warnings: [] });
-    assert.deepEqual(h.fake.writes, [{ psave: 4, n: 'Evening', ib: true, sb: true }]);
-    assert.equal(h.fake.data.presets['4']?.['bri'], 255);
-  });
-
-  test('save overwrites only on request', async () => {
+  test('save_preset replaces only on request', async () => {
     assert.match(await h.callError('wled_save_preset', { name: 'New', id: 2 }), /"Reading".*overwrite/);
     assert.deepEqual(h.fake.writes, []);
-    assert.equal((await h.call('wled_save_preset', { name: 'New', id: 2, overwrite: true }))['overwritten'], true);
+    assert.equal((await h.call('wled_save_preset', { name: 'New', id: 2, overwrite: true }))['replaced'], true);
   });
 
-  test('save measures names in bytes', async () => {
-    assert.match(await h.callError('wled_save_preset', { name: 'ä'.repeat(17) }), /32 bytes/);
-    await h.callError('wled_save_preset', { name: '  ' });
-    assert.deepEqual(h.fake.writes, []);
+  test('save_palette replaces a custom palette by name', async () => {
+    await h.call('wled_save_palette', { colors: ['red', 'blue'] });
+    const result = await h.call('wled_save_palette', { colors: ['green', 'white'], replace: 'custom 0' });
+    assert.deepEqual(result, { id: 200, name: 'Custom 0', replaced: true, warnings: [] });
+    assert.equal(h.fake.paletteFiles.get(0), '{"palette":[0,"00FF00",255,"FFFFFF"]}');
+    assert.equal(h.fake.paletteFiles.size, 1);
   });
 
-  test('save reports when the preset does not appear', async () => {
-    h.fake.presetDelayMs = 60_000;
-    assert.match((await h.call('wled_save_preset', { name: 'Evening' }))['warnings'].join(), /not visible/);
-    assert.equal(h.fake.writes.length, 1);
+  test('save_palette does not replace built-in palettes', async () => {
+    assert.match(await h.callError('wled_save_palette', { colors: ['red', 'blue'], replace: 'Ocean' }), /built in/);
+    assert.deepEqual(h.fake.uploads, []);
   });
 
   test('delete needs the matching name', async () => {

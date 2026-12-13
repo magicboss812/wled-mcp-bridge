@@ -25,7 +25,7 @@ test('changes a real controller and restores it', { skip: !enabled && 'set WLED_
   assert.ok(host);
   const log = createLogger('info');
   const wled = new WledClient({ host, timeoutMs: 5000, log });
-  const server = createServer({ client: wled, catalog: new Catalog(), log, allowPresetWrites: false });
+  const server = createServer({ client: wled, catalog: new Catalog(), log, allowReplace: false });
   const client = new Client({ name: 'live', version: '1.0.0' });
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

@@ -47,6 +47,14 @@ export class FakeWled {
   presetDelayMs = 20;
   responseDelayMs = 2;
   maxConcurrent = 0;
+  /** Custom palette files by slot, as the device stores them. */
+  readonly paletteFiles = new Map<number, string>();
+  /** File names that were sent to /upload. */
+  readonly uploads: string[] = [];
+  /** A settings PIN blocks uploads until somebody enters it. */
+  locked = false;
+  /** Cuts uploaded files, like a file system without free space. The device still reports success. */
+  truncateUploads = false;
   /** Segment fields that the device silently refuses to change, to simulate a partly applied request. */
   readonly stuckFields = new Set<string>();
   #faults: { fault: Fault; times: number; path: string | undefined } | undefined;
@@ -137,11 +145,18 @@ export class FakeWled {
       res.writeHead(status, { 'Content-Type': 'application/json', Connection: 'close' }).end(JSON.stringify(value));
     };
     if (req.method === 'POST') {
+      if (path === '/upload') return this.#upload(text, contentType, res);
       // The JSON handler only accepts requests with this content type.
       if (path !== '/json/state' || contentType !== 'application/json') return send(404, {});
       if (!isObject(body)) return send(400, { error: 9 });
       this.#applyState(body);
       return send(200, body['v'] === true ? this.#serializeState() : { success: true });
+    }
+    const slot = /^\/palette(\d+)\.json$/.exec(path)?.[1];
+    if (slot !== undefined) {
+      const file = this.paletteFiles.get(Number(slot));
+      res.writeHead(file === undefined ? 404 : 200, { Connection: 'close' }).end(file ?? '<html>404</html>');
+      return;
     }
     switch (path) {
       case '/json/state': return send(200, this.#serializeState());
@@ -153,6 +168,46 @@ export class FakeWled {
       case '/presets.json': return send(200, this.data.presets);
       default: return send(501, { error: 4 });
     }
+  }
+
+  /** handleUpload() in wled_server.cpp. It takes any file name, so a wrong one could replace the configuration. */
+  #upload(text: string, contentType: string | undefined, res: ServerResponse): void {
+    const reply = (status: number, message: string) => {
+      res.writeHead(status, { 'Content-Type': 'text/plain', Connection: 'close' }).end(message);
+    };
+    if (this.locked) return reply(401, 'Please unlock settings using PIN code!');
+    const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(contentType ?? '')?.[1];
+    const part = /name="data"; filename="([^"]+)"[^]*?\r\n\r\n([^]*?)\r\n--/.exec(text);
+    if (!boundary || !part) return reply(500, 'no file');
+    // DASH3_OR_RETURN2 in WebRequest.cpp of ESPAsyncWebServer 2.4.0 waits for "--" and a line break after the last
+    // boundary. Without the line break, the file is stored but the request never gets an answer.
+    const complete = text.endsWith(`\r\n--${boundary}--\r\n`);
+    const [, name = '', content = ''] = part;
+    this.uploads.push(name);
+    const slot = /^\/palette(\d+)\.json$/.exec(name)?.[1];
+    if (slot === undefined) {
+      if (complete) reply(200, 'File Uploaded!');
+      return;
+    }
+    this.paletteFiles.set(Number(slot), this.truncateUploads ? content.slice(0, 10) : content);
+    this.loadPalettes();
+    if (complete) reply(200, 'File Uploaded!');
+  }
+
+  /** loadCustomPalettes() in colors.cpp: empty slots count if a later one is used, unreadable files do not. */
+  loadPalettes(): void {
+    let count = 0;
+    let gap = 0;
+    for (let slot = 0; slot < Number(this.data.info['cpalmax']) && gap <= 20; slot++) {
+      const file = this.paletteFiles.get(slot);
+      if (file === undefined) { gap++; continue; }
+      count += gap;
+      gap = 0;
+      try {
+        if ((JSON.parse(file) as { palette: unknown[] }).palette.length > 3) count++;
+      } catch { /* the device skips files that it cannot read */ }
+    }
+    this.data.info['cpalcount'] = count;
   }
 
   #respondWithFault(fault: Fault, res: ServerResponse): void {

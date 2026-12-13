@@ -18,7 +18,8 @@ export interface ClientOptions {
 
 // The complete list. WLED matches URLs by substring and runs unknown ones that contain "win" as commands.
 type Path =
-  | '/json/si' | '/json/state' | '/json/effects' | '/json/fxdata' | '/json/palettes' | '/presets.json';
+  | '/json/si' | '/json/state' | '/json/effects' | '/json/fxdata' | '/json/palettes' | '/presets.json'
+  | '/upload' | `/palette${number}.json`;
 
 const MAX_RESPONSE_BYTES = 256 * 1024;
 const MAX_QUEUE = 32;
@@ -71,6 +72,38 @@ export class WledDevice implements ListSource {
     await this.#request('/json/state', patch);
   }
 
+  /** Returns the content of a custom palette file, or undefined if the slot is empty. */
+  async getPaletteFile(slot: number): Promise<string | undefined> {
+    try {
+      return await this.#send(palettePath(slot));
+    } catch (error) {
+      if (error instanceof WledError && error.code === 'not_found') return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * Stores a custom palette like WLED's own palette editor. The upload route takes any file, even `cfg.json`, which
+   * would replace the configuration. This method is its only user, and the file name comes from the slot alone.
+   */
+  async uploadPalette(slot: number, content: string): Promise<void> {
+    // Built by hand because fetch leaves out the line break at the end of a form. The web server library of WLED waits
+    // for it and would never answer, see DASH3_OR_RETURN2 in WebRequest.cpp of ESPAsyncWebServer.
+    const boundary = 'wled-mcp-bridge-palette';
+    await this.#send('/upload', {
+      headers: { 'Content-Type': `multipart/form-data; boundary=${boundary}` },
+      body: [
+        `--${boundary}`,
+        `Content-Disposition: form-data; name="data"; filename="${palettePath(slot)}"`,
+        'Content-Type: application/json',
+        '',
+        content,
+        `--${boundary}--`,
+        '',
+      ].join('\r\n'),
+    });
+  }
+
   async #get<T extends z.ZodType>(path: Path, schema: T): Promise<z.infer<T>> {
     try {
       return parse(schema, await this.#request(path));
@@ -82,8 +115,17 @@ export class WledDevice implements ListSource {
   }
 
   async #request(path: Path, body?: (StatePatch & { v: true }) | CommandPatch): Promise<unknown> {
+    return parseJson(await this.#send(path, body && {
+      // fetch would send text/plain for a string body, and WLED ignores that.
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }));
+  }
+
+  /** Sends a GET request, or a POST request if there is a body, and returns the text of the answer. */
+  async #send(path: Path, post?: { headers: Record<string, string>; body: string }): Promise<string> {
     const { host, timeoutMs, log } = this.#options;
-    const method = body ? 'POST' : 'GET';
+    const method = post ? 'POST' : 'GET';
     const startedAt = performance.now();
     let outcome = 'failed';
     try {
@@ -91,15 +133,14 @@ export class WledDevice implements ListSource {
         method,
         redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
-        // fetch would send text/plain for a string body, and WLED ignores that.
-        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+        ...post,
       });
       outcome = String(response.status);
       if (!response.ok) {
         await response.body?.cancel();
         throw statusError(response.status);
       }
-      return parseJson(await readLimited(response));
+      return await readLimited(response);
     } catch (error) {
       if (error instanceof WledError) throw error;
       throw connectionError(error, timeoutMs, method);
@@ -140,6 +181,11 @@ export class WledClient {
   }
 }
 
+function palettePath(slot: number): `/palette${number}.json` {
+  if (!Number.isInteger(slot) || slot < 0 || slot > 255) throw new RangeError(`invalid palette slot ${slot}`);
+  return `/palette${slot}.json`;
+}
+
 function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
@@ -174,8 +220,9 @@ async function readLimited(response: Response): Promise<string> {
 
 function statusError(status: number): WledError {
   switch (status) {
-    case 400:
     case 401:
+      return new WledError('rejected', 'WLED is locked with a settings PIN. The user has to unlock it in the WLED settings.');
+    case 400:
     case 413:
       return new WledError('rejected', `The controller rejected the request (HTTP ${status}).`);
     case 404:
